@@ -22,7 +22,7 @@ static class Effects
     }
     static readonly System.Collections.Generic.Dictionary<string, FontFamily> fonts = new System.Collections.Generic.Dictionary<string, FontFamily>();
 
-    public static bool Active(Animator a) => a.toyShow > 0.02f || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || a.act == Act.meow || a.act == Act.purr || a.act == Act.fall;
+    public static bool Active(Animator a) => a.toyShow > 0.02f || a.keys.Visible || a.act == Act.leftPaw || a.act == Act.rightPaw || a.act == Act.bothPaws || a.act == Act.sleep || a.act == Act.meow || a.act == Act.purr || a.act == Act.fall;
 
     /// Sets up `g` so that canvas units, y up, land on the picture.
     public static void Setup(Graphics g, int h, float scale, float ox = 0, float oy = 0)
@@ -39,6 +39,7 @@ static class Effects
     {
         float t = a.t, hx = f.head.x, hy = f.head.y, top = f.earTop.y; var accent = Style.Rgb(s.accent);
         if (a.toyShow > 0.02f) Toys.Draw(g, a);
+        if (a.keys.Visible) a.keys.Over(g, a.heading);
         switch (a.act)
         {
             case Act.leftPaw: case Act.rightPaw: case Act.bothPaws:

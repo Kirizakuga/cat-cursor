@@ -22,10 +22,16 @@
     <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\goose\Link.cs" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="WindowsFormsIntegration" />
     <EmbeddedResource Include="cat.hlsl" LogicalName="cat.hlsl" />
     <EmbeddedResource Include="..\Languages\*.json" LogicalName="lang.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="..\Sounds\*.wav" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- Whoever has a copy of the goose in goose/DesktopGoose gets it beside the .exe, ready to run. It is never part of the repository. -->
+  <Target Name="BringGoose" AfterTargets="Build" Condition="Exists('..\goose\DesktopGoose\GooseDesktop.exe')">
+    <ItemGroup><GooseFile Include="..\goose\DesktopGoose\**\*" /></ItemGroup>
+    <Copy SourceFiles="@(GooseFile)" DestinationFiles="@(GooseFile->'$(OutDir)Goose\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

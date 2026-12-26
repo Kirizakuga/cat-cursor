@@ -35,6 +35,21 @@ Clicks, scrolling, purring and dizzy falls have soft sound effects, and each ani
 
 It also has a ball of yarn you can throw around the screen (in the same menu).
 
+While it waits, it washes, scratches, yawns, looks around, stretches or chases its own tail, and it shakes itself after a dizzy fall. When you type, it pulls out its own keyboard and slams it along with you (Windows only for now).
+
+**Two ways to live (Windows only).** In the taskbar menu, choose *Cat follows the mouse* or *Cat roams the screen*. A roaming cat strolls about, hunts your pointer, naps and purrs when you click on it. It also plays pranks: it steals the mouse for a moment, leaves muddy paw prints and brings you notes. Pull, click or press Esc and it lets go of the mouse at once. Pick it up with the mouse to put it somewhere else, the goose too. Pranks can be turned off under *Cursor*.
+
+**With a goose (Windows only).** [Desktop Goose](https://samperson.itch.io/desktop-goose) can live together with the cat. The goose gets a paw when it comes too close. A roaming cat also cuddles, naps and plays tag with it, sneaks up on it, and lets it walk behind like a duckling. It is not part of this project, so get your own copy:
+
+1. Copy it to `goose/DesktopGoose`, then run `dotnet build goose/CatBridge -c Release -o goose/DesktopGoose/Assets/Mods/CatBridge`.
+2. Build the cat: the goose is copied beside `Cat Cursor.exe`, into a folder named `Goose`. That is where the cat looks for it.
+
+The goose steals the mouse when you click on it. Under *Cursor* you can let it do so whenever it likes, and while you type. Esc makes it let go at once.
+
+**Destructive mode (Windows only).** Hold Ctrl + Alt + Caps Lock + Q + T together and both animals lose control. The goose takes the mouse and never gives it back, and your own moves, clicks and scrolling do nothing. The cat runs around with muddy paws and closes every window that is opened from then on. What was open before stays open, and programs can still refuse to close, so unsaved work is not thrown away. Esc, the menu and the other shortcut don't help: only the same five keys end it. Windows itself stays in charge: Ctrl + Alt + Del works, a restart ends the mode, and the mouse is free while the window of a program with administrator rights is in front, because Windows doesn't let the cat hear the keys there.
+
+The goose asks at every start whether mods are allowed. The cat says Yes for its own mod. If you add other mods, you have to answer yourself: without a Yes the goose won't see the cat. The two talk through a bit of shared memory, and nothing leaves your computer.
+
 ## Toys
 
 ![Batting yarn, stalking a wind-up mouse, swatting a feather, hugging a plush fish](docs/toys.png)

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A mod for Desktop Goose (samperson.itch.io) that tells it about the cat. The goose itself is not in this repository. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Link.cs" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="GooseModdingAPI"><HintPath>..\DesktopGoose\GooseModdingAPI.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

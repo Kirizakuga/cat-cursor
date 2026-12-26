@@ -93,7 +93,7 @@ sealed class Studio : Window
         var top = new Grid { Height = 326 }; top.Children.Add(view); top.Children.Add(corner);
         var wrap = new Rows { Margin = new Thickness(0, 12, 0, 0) };
         foreach (Act a in Enum.GetValues(typeof(Act))) { var b = Pill("move." + a, () => { Play(a); model.Sound(a); }); b.Margin = new Thickness(3); moves[a] = b; wrap.Children.Add(b); }
-        var left = new StackPanel(); left.Children.Add(top); left.Children.Add(wrap);
+        var left = new DockPanel(); DockPanel.SetDock(top, Dock.Top); left.Children.Add(top); left.Children.Add(new ScrollViewer { Content = wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });      // a low window has no room for every move
 
         // Style and cursor settings
         var row = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 0, -3, 8) };
@@ -370,13 +370,18 @@ sealed class Studio : Window
 
     void CursorForm()
     {
-        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null;
+        var c = model.set; PlaySlider vol = null; PlaySwitch dot = null, aside = null, pranks = null;
         PlaySlider Level(string t, string bit, double lo, double hi, Func<double> get, Action<double> put) => Slide(t, bit, lo, hi, s => get(), v => { put(v); model.SaveSoon(); });
         void Line() => side.Children.Add(new Border { Height = 1, Background = Toy.B("000000", 0.1), Margin = new Thickness(0, 4, 0, 12) });
-        Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Line(); ToyTiles(); Line();
+        Level(L("cursor.size"), "size", 36, 150, () => c.size, v => c.size = v); Level(L("cursor.opacity"), "opacity", 0.3, 1, () => c.opacity, v => c.opacity = v); Line();
+        Check(L("cursor.roams"), () => c.roams, v => { c.roams = v; pranks.IsEnabled = v; model.SaveSoon(); }); pranks = Check(L("cursor.pranks"), () => c.pranks, v => { c.pranks = v; model.SaveSoon(); }); pranks.IsEnabled = c.roams;
+        Line(); ToyTiles(); Line();
         Check(L("cursor.hideArrow"), () => c.hidePointer, v => { c.hidePointer = v; dot.IsEnabled = v; model.SaveSoon(); });
         dot = Check(L("cursor.dot"), () => c.showDot, v => { c.showDot = v; model.SaveSoon(); }); dot.IsEnabled = c.hidePointer;
-        Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); }); Line();
+        Check(L("cursor.slams"), () => c.slams, v => { c.slams = v; aside.IsEnabled = !v; model.SaveSoon(); });
+        aside = Check(L("cursor.typing"), () => c.hideTyping, v => { c.hideTyping = v; model.SaveSoon(); }); aside.IsEnabled = !c.slams; Check(L("cursor.naps"), () => c.naps, v => { c.naps = v; model.SaveSoon(); });
+        if (Goose.Here) { Check(L("cursor.goose"), () => c.goose, v => { c.goose = v; model.SaveSoon(); }); Check(L("cursor.gooseSteals"), () => c.gooseSteals, v => { c.gooseSteals = v; model.SaveSoon(); }); Check(L("menu.gooseSounds"), () => c.gooseSounds, v => { c.gooseSounds = v; model.SaveSoon(); }); }
+        Line();
         Check(L("cursor.sounds"), () => c.sounds, v => { c.sounds = v; vol.IsEnabled = v; model.SaveSoon(); model.Sound(Act.meow); });
         vol = Level(L("cursor.volume"), "volume", 0.05, 1, () => c.soundVolume, v => { c.soundVolume = v; model.Sound(Act.meow); }); vol.IsEnabled = c.sounds; Line();
         Check(L("cursor.login"), () => model.AtLogin, v => { try { model.AtLogin = v; } catch (Exception e) when (e is UnauthorizedAccessException || e is System.Security.SecurityException) { System.Windows.MessageBox.Show(this, L("cursor.loginRefused", "reason", e.Message), "Cat Cursor"); } Fill(); }); Line();

@@ -22,7 +22,7 @@ static class Store
 sealed class Settings
 {
     public string selected = "midnight", language = "", look = "yarn", toy = "yarn";       // no language follows the computer
-    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, naps = true, sounds = true;
+    public bool enabled = true, hidePointer = true, showDot = true, hideTyping = true, slams = true, naps = true, sounds = true, goose = true, gooseSteals = false, gooseSounds = true, roams = false, pranks = true;
     public double size = 72, opacity = 1, soundVolume = 0.5;
 }
 
@@ -77,7 +77,9 @@ sealed class Model
     public void Remove(Style s) { custom.RemoveAll(x => x.id == s.id); if (set.selected == s.id) set.selected = "midnight"; Touch(); }
     public void UsePicture(string file) { string n = NewId() + Path.GetExtension(file); File.Copy(file, Path.Combine(Store.Folder, n)); Edit(s => { s.animal = Animal.picture; s.imageFile = n; }); }
 
-    public void Toggle(bool on) { if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
+    /// Destructive mode. Never saved: a restart ends it.
+    public volatile bool wild;
+    public void Toggle(bool on) { if (wild) { Toggled?.Invoke(); return; } if (set.enabled == on) return; set.enabled = on; SaveSoon(); Toggled?.Invoke(); }
     public void Sound(Act a) { if (set.sounds) Sounds.Play(a, now.animal, set.soundVolume); }
 
     public void SaveSoon() { if (saving == null) saving = new Timer(_ => Save()); saving.Change(400, Timeout.Infinite); }

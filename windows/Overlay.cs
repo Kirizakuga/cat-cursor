@@ -49,6 +49,21 @@ sealed class Ears : NativeWindow, IDisposable
     public void Dispose() => DestroyHandle();
 }
 
+/// Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
+/// Windows often tells of a mouse movement a moment before the movement itself arrives, so the guess waits a little for it.
+sealed class TypingGuess
+{
+    double quiet = 9, maybe = -1;
+    public bool Step(double dt, bool input, bool mouse)
+    {
+        if (mouse) { quiet = 0; maybe = -1; return false; }
+        quiet += dt;
+        if (maybe >= 0) { if ((maybe += dt) < 0.05) return false; maybe = input ? 0 : -1; return true; }
+        if (input && quiet > 0.25) maybe = 0;
+        return false;
+    }
+}
+
 /// The cat on the screen. Runs on its own thread, so a busy settings window never makes it stutter.
 sealed class Overlay
 {
@@ -64,7 +79,7 @@ sealed class Overlay
     public void Start()
     {
         if (thread != null) return;
-        stop = false; thread = new Thread(() => { try { Loop(); } catch (Exception e) { failed = e; SystemPointer.Restore(true); Program.Oops(e); } }) { IsBackground = true, Name = "cat" };
+        stop = false; thread = new Thread(() => { try { Loop(); } catch (Exception e) { model.wild = false; failed = e; SystemPointer.Restore(true); Program.Oops(e); } }) { IsBackground = true, Name = "cat" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
     }
     public void Stop() { if (thread == null) return; stop = true; if (Thread.CurrentThread != thread) thread.Join(3000); thread = null; HasYarn = false; SystemPointer.Restore(); }
@@ -75,36 +90,45 @@ sealed class Overlay
     void Loop()
     {
         Native.timeBeginPeriod(1);
-        using (var win = new Layer(false)) using (var ears = new Ears())
+        using (var win = new Layer(false)) using (var ears = new Ears()) using (var goose = script == null && Goose.Here ? new Goose() : null) using (var litter = new Litter()) using (var catGrip = new Grip()) using (var gooseGrip = new Grip()) using (var clamp = new Clamp())
         {
-            yarn = new Yarn(); follower = new Follower();
+            var chord = new Chord(); var bouncer = new Bouncer();
+            yarn = new Yarn(); follower = new Follower(); var cat = new Roamer(); bool roams = false; Native.POINT home = default; var keys = new TypingGuess(); Native.POINT lastAt = default;      // the main screen: that is where the goose lives
             Native.GetCursorPos(out var at); double S = Native.Scale(at), before = 0, slow = 1, raise = 0, fade = 1, scripted = 0;
             follower.jump(new P2(at.x / S + 60, -at.y / S + 30)); win.Canvas(8, 8).Clear(); win.Present(at.x, at.y, 0); win.Show(true);
-            float? volume = SystemVolume.Read(), said = null; bool busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
+            float? volume = SystemVolume.Read(), said = null; bool esc = false, carried = false, busy = false, menu = false, typing = false, away = false, swapped = false, deaf = false; uint lastInput = 0; string pointer = "";
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (!stop)
             {
-                while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
+                while (Native.PeekMessage(out var msg, IntPtr.Zero, 0, 0, 1)) { if (msg.message == 0x312 && !model.wild) { goose?.Release(); cat.LetGo(); } Native.TranslateMessage(ref msg); Native.DispatchMessage(ref msg); }
                 while (todo.TryDequeue(out var job)) job();
                 double now = clock.Elapsed.TotalSeconds, dt = Math.Max(0.001, Math.Min(0.05, now - before)); before = now; slow += dt; raise += dt;
                 if (Native.GetCursorPos(out var spot)) at = spot;       // refused on the permission screen: stay where we were
                 var ci = new Native.CURSORINFO { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.CURSORINFO)) }; bool known = Native.GetCursorInfo(ref ci);
 
+                if (script == null && chord.Step(Down))
+                {
+                    model.wild = !model.wild;
+                    if (model.wild) bouncer.Begin(); else goose?.Release();
+                }
+                bool wild = model.wild;
+
                 if (slow > 0.2)     // things that only need checking a few times a second
                 {
                     slow = 0; swapped = Native.GetSystemMetrics(23) != 0;
-                    double s2 = Native.Scale(at); if (s2 != S) { follower.jump(new P2(follower.pos.x * S / s2, follower.pos.y * S / s2)); S = s2; }     // moved to a screen with another zoom level
+                    double s2 = Native.Scale(roams ? home : at); if (s2 != S) { follower.jump(new P2(follower.pos.x * S / s2, follower.pos.y * S / s2)); S = s2; }     // moved to a screen with another zoom level
                     var v = SystemVolume.Read(); if (v is float a && volume is float b && Math.Abs(a - b) > 0.004f) said = a; volume = v;
                     busy = known && (ci.cursor == SystemPointer.Starting || ci.cursor == SystemPointer.Wait);
                     var gt = new Native.GUITHREAD { size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.GUITHREAD)) };
                     menu = Native.GetGUIThreadInfo(0, ref gt) && (gt.flags & 0x14) != 0;
-                    away = script == null && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
+                    away = script == null && !wild && Native.SHQueryUserNotificationState(out int q) == 0 && q == 3;       // a full-screen game
                     var hears = script == null ? hearing() : Hearing.all; deaf = hears != Hearing.all; away |= hears == Hearing.elsewhere;
-                    if (!away) win.Raise();     // the taskbar comes forward whenever it is used
+                    if (!away) { win.Raise(); litter.Raise(); }     // the taskbar comes forward whenever it is used
                 }
-                // Something was typed if Windows saw input and the mouse did nothing. No key is ever read.
+                // There Windows would not let us hear the keys that end it, so the mouse is free as long as that window is in front.
+                clamp.Step(wild && !deaf);
                 // Windows hides clicks in administrator programs from us, so there the guess would be wrong.
-                var li = new Native.LASTINPUT { size = 8 }; Native.GetLastInputInfo(ref li); bool typed = li.time != lastInput && ears.events == 0; lastInput = li.time;
+                var li = new Native.LASTINPUT { size = 8 }; Native.GetLastInputInfo(ref li); bool typed = keys.Step(dt, li.time != lastInput, ears.events > 0); lastInput = li.time;
                 MouseSample m;
                 if (script != null) { scripted += dt; if (!(script(scripted) is MouseSample x)) { done?.Invoke(); return; } m = x; }
                 else
@@ -113,15 +137,54 @@ sealed class Overlay
                     said = null;
                 }
                 if (typed && !deaf && model.set.hideTyping && follower.idle > 0.3) typing = true;
+                if (model.set.slams || roams) typing = false;        // it stays, and types along
                 ears.left = ears.right = ears.other = ears.events = 0; ears.scroll = 0;
 
-                double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy);
+                double k = model.set.size / 100; follower.size = k; follower.allowSleep = model.set.naps; follower.toy = Toys.Read(model.set.toy); follower.slams = model.set.slams && !deaf && !wild;
+                if (goose != null)
+                {
+                    if (goose.Step(dt, model.set.goose || wild, !model.set.gooseSounds, model.set.gooseSteals, away, typed && !deaf, m.left, cat.holds || gooseGrip.Armed || gooseGrip.Pressed, wild, deaf)) { model.set.goose = false; model.SaveSoon(); }     // closed with Esc: that means no
+                    follower.goose = goose.Present && !away ? new P2(goose.At.x / S, -goose.At.y / S) : (P2?)null; follower.gooseDoes = goose.Doing; follower.honked = goose.Honked;
+                }
+                // Picking them up. In the other mode the cat is at the pointer anyway.
+                if (script == null)
+                {
+                    bool chased = cat.holds || goose != null && goose.Present && goose.Doing == Doing.steal, moved = !chased && (at.x != lastAt.x || at.y != lastAt.y); lastAt = at;
+                    double cx = follower.pos.x * S, cy = -(follower.pos.y + 30 * k) * S, cw = 30 * k * S, ch = 38 * k * S; catGrip.Feel(cx, cy, cw, ch, at.x, at.y, moved, m.left, roams && !away && !cat.holds && !wild, S); cat.grabbed = catGrip.Held; catGrip.Show(cx, cy, cw, ch);
+                    if (goose != null)
+                    {
+                        double gx = goose.At.x, gy = goose.At.y - 24 * S, gw = 32 * S, gh = 38 * S; gooseGrip.Feel(gx, gy, gw, gh, at.x, at.y, moved, m.left, goose.Present && !away && !chased && !wild && !catGrip.Pressed, S);
+                        if (gooseGrip.Held) { gx = at.x + gooseGrip.OffX; gy = at.y + gooseGrip.OffY; } goose.Hold(gooseGrip.Held, gx, gy + 24 * S); follower.gooseHeld = gooseGrip.Held; gooseGrip.Show(gx, gy, gw, gh);
+                        if (gooseGrip.Clicked) goose.Provoke();
+                    }
+                }
+                if (roams != (script == null && (model.set.roams || wild)))
+                {
+                    roams = !roams; if (!roams) cat.Leave(follower);
+                    double s2 = Native.Scale(roams ? home : at); follower.jump(new P2(follower.pos.x * S / s2, follower.pos.y * S / s2)); m.p = new P2(m.p.x * S / s2, m.p.y * S / s2); S = s2;
+                }
+                if (roams)
+                {
+                    var screen = new Native.MONITORINFO { size = 40 }; Native.GetMonitorInfo(Native.MonitorFromPoint(home, 1), ref screen); var wa = screen.work;
+                    cat.wild = wild; if (wild) { bouncer.Step(dt, goose?.Id ?? -1); cat.prey = bouncer.Corner is P2 x ? new P2(x.x / S, -x.y / S) : (P2?)null; }
+                    m = cat.Step(dt, follower, m, new Roamer.Room { l = wa.l / S + 60 * k, r = wa.r / S - 60 * k, t = -wa.t / S - 110 * k, b = -wa.b / S + 20 * k }, model.set.pranks, away || deaf);
+                    if (cat.struck) bouncer.Strike();
+                    if (cat.carries && !carried) litter.Bring(S); carried = cat.carries;
+                }
                 var was = follower.pos; follower.step(dt, m);
+                if (roams && cat.holds) Native.SetCursorPos((int)Math.Round(cat.Spot.x * S), (int)Math.Round(-cat.Spot.y * S));
+                // Esc belongs to other programs. It is only borrowed while somebody is after the mouse.
+                bool thief = !wild && (cat.holds || goose != null && goose.Present && goose.Doing == Doing.steal);
+                if (thief != esc) { if (thief) Native.RegisterHotKey(IntPtr.Zero, 7, 0x4000, 0x1B); else Native.UnregisterHotKey(IntPtr.Zero, 7); esc = thief; }
+                if (carried) litter.Carry(follower.pos.x * S, -follower.pos.y * S, cat.Side, S);
+                litter.Step(dt, roams && cat.muddy, follower.pos.x * S, -follower.pos.y * S, S, k);
+                if (goose != null) { goose.Cat(follower.pos.x * S, -follower.pos.y * S, follower.RoomX * S, Follower.RoomY * S); goose.Send(follower.ask != Ask.nothing || !roams ? follower.ask : cat.ask); }
                 if (script == null && follower.cue is Act cue) model.Sound(cue);
                 if (follower.idle < 0.05 || deaf || follower.calm > 30 && follower.anim.act == Act.play) typing = false;     // long over: come back and play
 
                 // The arrow becomes the dot. Asked again now and then, because Windows reloads its pointers when the theme changes.
-                string want = script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
+                if (!roams) carried = false;
+                string want = roams && !away ? (model.set.hidePointer && model.set.showDot ? "dot" + S : "own") : script != null || !model.set.hidePointer || away ? "own" : (model.set.showDot && !typing ? "dot" : "none") + S;
                 if (want != pointer || raise > 2) { if (want == "own") SystemPointer.Restore(); else SystemPointer.Replace(want.StartsWith("dot"), S); pointer = want; }
                 if (raise > 2) raise = 0;
 
@@ -137,13 +200,13 @@ sealed class Overlay
                 yarn.Step(dt, at, m.left, S); HasYarn = yarn.Present;
 
                 // Napping costs next to nothing: drop the frame rate when little is happening.
-                bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && follower.anim.act != Act.play;
+                bool quiet = follower.idle > 1.5 && M.hypot(follower.pos.x - was.x, follower.pos.y - was.y) < 0.05 && !yarn.Moving && !follower.Watching && follower.anim.act != Act.play && !follower.anim.act.Idles();
                 if (script != null) Thread.Sleep(8);
                 else if (follower.anim.act == Act.sleep && follower.idle > 45 || fade < 0.01) Thread.Sleep(55);
                 else if (quiet) Thread.Sleep(26);
                 else if (Native.DwmFlush() != 0) Thread.Sleep(15);
             }
-            yarn.Remove();
+            model.wild = false; yarn.Remove(); if (esc) Native.UnregisterHotKey(IntPtr.Zero, 7);
         }
     }
 }

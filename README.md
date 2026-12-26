@@ -104,4 +104,10 @@ The Windows version is in `windows/` (C#, no extra packages). `dotnet build wind
 
 On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
 
+## Credits
+
+- **Cat Cursor** was made by [Didier B. (@brocketdesign)](https://github.com/brocketdesign), with [everyone who contributed](https://github.com/brocketdesign/cat-cursor/graphs/contributors). The [original project](https://github.com/brocketdesign/cat-cursor) is the place to find the official versions.
+- **Desktop Goose** was made by [Sam Chiet (@samnchiet)](https://samperson.itch.io/desktop-goose). The goose, its sounds and its modding API are Sam's work and are not included here. If you like the goose, [support Sam](https://www.patreon.com/sammakesvr).
+- The roaming cat, the link between cat and goose, and destructive mode were added in this version by [@Kirizakuga](https://github.com/Kirizakuga).
+
 Inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
